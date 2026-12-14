@@ -6,7 +6,7 @@
     tls internal
     encode zstd gzip
     request_body {
-        max_size 130MB
+        max_size 136MB
     }
     header {
         X-Content-Type-Options nosniff
@@ -21,6 +21,7 @@
     handle /api/* {
         reverse_proxy api:8000 {
             header_up X-Forwarded-Proto https
+            header_up X-Forwarded-For {remote_host}
         }
     }
     handle {

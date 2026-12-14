@@ -3,7 +3,7 @@
 | Wymaganie | Dostarczony element | Co wymaga potwierdzenia |
 |---|---|---|
 | Frontend i backend | React/TypeScript, FastAPI, pełne źródła i build | uruchomienie w LAN |
-| Baza i migracje | PostgreSQL, SQLAlchemy, Alembic, 3 migracje | wykonanie na docelowym PostgreSQL |
+| Baza i migracje | PostgreSQL, SQLAlchemy, Alembic, 5 migracji | wykonanie na docelowym PostgreSQL |
 | Rzeczywista integracja BAE | adapter oficjalnego YAML SE API 4.0.5, signed JWT, osobne INT/PROD | dostęp urzędu, certyfikat, uprawnienia, próba INT i PROD |
 | Weryfikacja osoby | obie metody, walidacja, osobne wyniki i źródło | zgodność rzeczywistych wyników z BAE |
 | Import masowy | CSV i JSON, podgląd, mapowanie, kontrola danych, do 100 000 | urzędowy format wejściowy, test zasobów serwera |
@@ -12,7 +12,7 @@
 | Użytkownicy i role | konta lokalne, LDAPS, administrator/operator/audytor, obowiązkowe TOTP | polityka kont, rzeczywisty AD, procedura resetów |
 | Ochrona danych | szyfrowanie aplikacyjne, sekrety poza bazą, HMAC, audyt, retencja | konfiguracja magazynu i dysków, harmonogram backupu, ocena organizacyjna |
 | Uruchomienie | Compose, Caddy TLS, healthchecki, backup i bezpieczne odtwarzanie | build i test odtworzenia w urzędzie |
-| Testy | 50 testów, osobny test 100 000, kontrakty i HTTP mock | test rzeczywistej integracji i infrastruktury |
+| Testy | testy regresyjne, ponad 180 przypadków, osobny test 100 000, kontrakty i HTTP mock | test rzeczywistej integracji i infrastruktury |
 | Dostępność | semantyka, etykiety, focus, klawiatura, kontrast, responsywność | formalna weryfikacja WCAG 2.2 AA |
 
 ## Dane niezbędne do uruchomienia BAE

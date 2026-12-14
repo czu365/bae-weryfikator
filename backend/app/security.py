@@ -1,4 +1,4 @@
-import base64, hashlib, hmac, json, os, secrets, ssl, time, unicodedata
+import base64, hashlib, hmac, ipaddress, json, os, secrets, socket, ssl, time, unicodedata
 import pyotp, redis
 from cryptography.fernet import Fernet
 from fastapi import Request, HTTPException, Depends
@@ -35,6 +35,29 @@ def ldap_ok(username,password):
     try:
         with Connection(server,user=f'{username}@{settings().ldap_domain}',password=password,auto_bind=True,receive_timeout=5): return True
     except Exception: return False
+
+def client_ip(request):
+    peer=request.client.host if request.client else 'unknown'
+    host=os.getenv('BAE_TRUSTED_PROXY_HOST','').strip()
+    if not host:return peer
+    try:
+        trusted={ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host,None)}
+        if ipaddress.ip_address(peer) in trusted:
+            # Caddy overwrites this header with its direct client address.
+            return str(ipaddress.ip_address(request.headers.get('x-forwarded-for','')))
+    except (ValueError,OSError):pass
+    return peer
+
+def issue_activation(user_id):
+    # 128 bits, URL-safe; store HMAC only and invalidate any old pending enrollment.
+    code=secrets.token_urlsafe(16)
+    cache.delete('enroll:'+user_id)
+    cache.set('activation:'+user_id,hmac.new(settings().index_key,('activation:'+code).encode(),hashlib.sha256).hexdigest(),ex=900)
+    return code
+
+def activation_valid(user_id,code):
+    expected=cache.get('activation:'+user_id)
+    return bool(expected and hmac.compare_digest(expected,hmac.new(settings().index_key,('activation:'+code).encode(),hashlib.sha256).hexdigest()))
 
 def authenticate(db,username,password,ip):
     name=normalize(username)

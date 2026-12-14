@@ -97,7 +97,7 @@ class AuditExportRows(Base):
     payload: Mapped[str] = mapped_column(Text)
 
 
-engine = create_engine(settings().database,pool_pre_ping=True,**({'connect_args':{'check_same_thread':False}} if str(settings().database).startswith('sqlite') else {}))
+engine = create_engine(settings().database,pool_pre_ping=True,hide_parameters=True,**({'connect_args':{'check_same_thread':False}} if str(settings().database).startswith('sqlite') else {}))
 Session = sessionmaker(engine,expire_on_commit=False)
 @contextmanager
 def session():

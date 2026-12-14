@@ -39,7 +39,7 @@ PostgreSQL zawiera również hashe haseł i metadane administracyjne. Wymagane p
 
 Administrator zakłada konta lokalne lub mapuje istniejący login domenowy. Operator widzi i zmienia własne zadania; administrator widzi wszystkie; audytor ma odczyt danych i raportów, bez korekt, importów, konfiguracji i pełnego PESEL. Ujawnienie pełnego PESEL przy edycji lub eksporcie jest audytowane.
 
-Użytkownik sam aktywuje TOTP po potwierdzeniu hasła. Po aktywacji wymagane jest hasło i kod TOTP. Ten sam kod czasowy nie może zostać ponownie wykorzystany do logowania. Konta są ograniczane próbami na kombinację loginu i adresu źródłowego, sam login i samo źródło. Redis musi działać — jego awaria blokuje logowanie, zamiast wyłączać ochronę.
+Użytkownik aktywuje TOTP po potwierdzeniu hasła i wpisaniu jednorazowego kodu od administratora (15 minut). W panelu Użytkownicy wybierz „Wydaj kod” albo użyj `docker compose exec api python -m app.cli issue-activation login`. Wydanie kolejnego kodu unieważnia poprzedni. Przekazuj go po weryfikacji tożsamości osobnym kanałem; reset MFA wydaje nowy kod. Po aktywacji wymagane jest hasło i kod TOTP. Ten sam kod czasowy nie może zostać ponownie wykorzystany do logowania. Konta są ograniczane próbami na kombinację loginu i adresu źródłowego, sam login i samo źródło. Redis musi działać — jego awaria blokuje logowanie, zamiast wyłączać ochronę.
 
 Reset po weryfikacji tożsamości użytkownika:
 
@@ -112,9 +112,10 @@ Skrypt wykonuje spójny `pg_dump -Fc`. Kopia wymaga szyfrowania i przeniesienia 
 Odtwarzanie rozpoczyna się na **osobnej instancji** z pustą bazą i prawidłowymi sekretami:
 
 ```bash
-docker compose up -d db
+docker compose up -d db redis
 ./scripts/restore.sh /bezpieczny/katalog/kopii/bae-DATA.dump
-docker compose up -d
+docker compose up -d api web
+# Uruchom worker osobno dopiero po sprawdzeniu środowiska i kolejki.
 ```
 
 Skrypt odmawia nadpisania bazy zawierającej tabele. Migracje następują po odtworzeniu kopii do pustej bazy. Wznowienie zapytań wymaga sprawdzenia środowiska, certyfikatów, odszyfrowania danych i stanu zadań. Test odtworzenia w urzędowej infrastrukturze pozostaje elementem odbioru.

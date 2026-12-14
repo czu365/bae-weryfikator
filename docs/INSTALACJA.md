@@ -1,4 +1,4 @@
-# Instalacja BAE Weryfikatora 0.2.1 od zera
+# Instalacja BAE Weryfikatora 0.2.2 od zera
 
 ## 1. Wymagania i katalog projektu
 
@@ -8,7 +8,7 @@ Wymagane środowisko obejmuje serwer Linux, Docker Engine z Compose v2, Python 3
 docker version
 docker compose version
 python3 --version
-unzip BAE-Weryfikator-0.2.1-GitHub.zip
+git clone https://github.com/czu365/bae-weryfikator.git
 cd bae-weryfikator
 ```
 
@@ -55,7 +55,7 @@ Przeglądarka wymaga zaufania do CA Caddy lub certyfikatu od wystawcy już zaufa
 docker compose exec api python -m app.cli create-admin administrator
 ```
 
-Polecenie pobiera hasło interaktywnie. Aktywacja MFA odbywa się pod adresem `APP_ORIGIN` przez **Pierwsze logowanie — aktywuj MFA**. Wymagane jest dodanie konta w aplikacji TOTP i potwierdzenie kodu. Kolejne logowania wymagają hasła i aktualnego kodu TOTP.
+Polecenie pobiera hasło interaktywnie i wyświetla jednorazowy kod aktywacji ważny 15 minut. Wpisz go razem z loginem i hasłem podczas aktywacji. Aktywacja MFA odbywa się pod adresem `APP_ORIGIN` przez **Pierwsze logowanie — aktywuj MFA**. Wymagane jest dodanie konta w aplikacji TOTP i potwierdzenie kodu. Kolejne logowania wymagają hasła i aktualnego kodu TOTP.
 
 ## 6. Integracja i weryfikacja działania
 

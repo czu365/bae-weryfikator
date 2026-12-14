@@ -11,4 +11,4 @@ COPY backend/alembic.ini ./
 COPY contracts ./contracts
 RUN chmod -R a+rX /app
 USER 10001
-CMD ["uvicorn","app.api:app","--host","0.0.0.0","--port","8000","--no-access-log","--log-level","warning"]
+CMD ["uvicorn","app.api:app","--host","0.0.0.0","--port","8000","--no-proxy-headers","--no-access-log","--log-level","warning"]

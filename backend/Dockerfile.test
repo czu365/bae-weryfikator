@@ -6,5 +6,7 @@ COPY backend/requirements*.txt backend/constraints-tested.txt ./
 RUN pip install --no-cache-dir -c constraints-tested.txt -r requirements-test.txt
 COPY backend/app ./app
 COPY backend/tests ./tests
+COPY backend/migrations ./migrations
+COPY backend/alembic.ini ./
 COPY contracts ./contracts
 CMD ["pytest","-q","tests"]

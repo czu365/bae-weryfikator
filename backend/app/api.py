@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select, func, delete, update, or_, text
 from .db import Attempt, session, User, LoginSession, Config, Job, Row, Search, Audit, AuditExportRows, audit, uid, now, engine
 from .config import settings
-from .security import current_user, operator, admin, authenticate, verify_otp, cache, seal, unseal, digest, csrf, password_hash, normalize, bulk_operator
+from .security import current_user, operator, admin, authenticate, verify_otp, cache, seal, unseal, digest, csrf, password_hash, normalize, bulk_operator, client_ip, issue_activation, activation_valid
 from .adapter import configuration, readiness, DEFAULTS, SEAdapter, BaeError, HOSTS
 from .importer import import_file, apply_mapping, attach_search, ImportError, fingerprint, repair_invalid_encoding
 from .validation import FIELDS, person
@@ -44,9 +44,11 @@ async def headers(request,call_next):
         if origin and origin!=settings().origin:return JSONResponse(status_code=403,content={'detail':'Niedozwolone pochodzenie żądania'})
     declared=request.headers.get('content-length')
     try:
-        if declared and int(declared)>settings().upload_mb*1024*1024:return JSONResponse(status_code=413,content={'detail':'Plik jest za duży'})
+        overhead=1024*1024 if request.url.path=='/api/import' and request.headers.get('content-type','').startswith('multipart/form-data') else 0
+        if declared and int(declared)>settings().upload_mb*1024*1024+overhead:return JSONResponse(status_code=413,content={'detail':'Plik jest za duży'})
     except ValueError:return JSONResponse(status_code=400,content={'detail':'Nieprawidłowy rozmiar żądania'})
-    response=await call_next(request)
+    try:response=await call_next(request)
+    except Exception as exc:response=await failure(request,exc)
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}.items():response.headers[k]=v
     return response
 
@@ -59,7 +61,7 @@ class Login(Strict):
 @app.post('/api/auth/login')
 def login(body:Login,request:Request,response:Response):
     with session() as db:
-        u=authenticate(db,body.username,body.password,request.client.host)
+        u=authenticate(db,body.username,body.password,client_ip(request))
         verify_otp(u,body.code)
         token=secrets.token_urlsafe(48)
         db.add(LoginSession(id=digest(token),user_id=u.id,expires=now()+settings().session_seconds))
@@ -67,18 +69,22 @@ def login(body:Login,request:Request,response:Response):
         response.set_cookie('bae_session',token,httponly=True,secure=settings().secure_cookie,samesite='strict',max_age=settings().session_seconds,path='/')
         return {'id':u.id,'username':u.username,'role':u.role,'bulk_allowed':u.role=='admin' or u.bulk_allowed,'csrf':csrf(token)}
 
+class Enrollment(Login):
+    activation_code:str=Field(default='',max_length=128)
+
 @app.post('/api/auth/enroll')
-def enroll(body:Login,request:Request):
+def enroll(body:Enrollment,request:Request):
     with session() as db:
-        u=authenticate(db,body.username,body.password,request.client.host)
+        u=authenticate(db,body.username,body.password,client_ip(request))
         if u.totp:raise HTTPException(409,'MFA jest już aktywne. Reset wymaga administratora.')
+        if not activation_valid(u.id,body.activation_code):raise HTTPException(403,'Wymagany ważny kod aktywacyjny wydany przez administratora')
         key='enroll:'+u.id
         if not body.code:
-            secret=pyotp.random_base32();cache.set(key,seal(secret),ex=600)
+            value=cache.get(key);secret=unseal(value) if value else pyotp.random_base32();cache.set(key,seal(secret),ex=600)
             return {'secret':secret,'uri':pyotp.TOTP(secret).provisioning_uri(u.username,issuer_name='BAE Weryfikator')}
         value=cache.get(key)
         if not value or not pyotp.TOTP(unseal(value)).verify(body.code,valid_window=1):raise HTTPException(401,'Nieprawidłowy kod aktywacji MFA')
-        u.totp=seal(unseal(value));u.last_otp=int(time.time()//30)-1;cache.delete(key);audit(db,u.id,'mfa.enrolled')
+        u.totp=seal(unseal(value));u.last_otp=int(time.time()//30)-1;cache.delete(key,'activation:'+u.id);audit(db,u.id,'mfa.enrolled')
         return {'ok':True}
 
 @app.get('/api/auth/me')
@@ -540,6 +546,16 @@ def create_user(b:UserCreate,u=Depends(admin)):
     with session() as db:
         if db.scalar(select(User).where(User.username==name)):raise HTTPException(409,'Login jest zajęty')
         db.add(User(username=name,password=hashed,role=b.role,auth_type=b.auth_type,bulk_allowed=b.bulk_allowed if b.role=='operator' else False));audit(db,u.id,'user.created');return {'ok':True}
+@app.post('/api/admin/users/{user_id}/activation')
+def user_activation(user_id:str,u=Depends(admin)):
+    with session() as db:
+        target=db.scalar(select(User).where(User.id==user_id).with_for_update())
+        if not target or not target.active:raise HTTPException(404,'Nie znaleziono aktywnego konta')
+        if target.totp:raise HTTPException(409,'MFA jest już aktywne; reset wymaga administratora serwera')
+        code=issue_activation(target.id)
+        audit(db,u.id,'mfa.activation_issued',outcome=target.id)
+    return {'activation_code':code,'expires_in':900}
+
 class UserChange(Strict):
     active:bool
     role:Literal['admin','operator','auditor']
@@ -559,7 +575,7 @@ def change_user(user_id:str,b:UserChange,u=Depends(admin)):
             tasks=update(Job).where(Job.owner_id==user_id,Job.state.in_(['queued','running']))
             if target.active and target.role=='operator':tasks=tasks.where(Job.kind=='bulk')
             db.execute(tasks.values(state='paused',message='Dostęp do przetwarzania wyłączony przez administratora'))
-        db.execute(delete(LoginSession).where(LoginSession.user_id==user_id));audit(db,u.id,'user.updated');return {'ok':True}
+        cache.delete('enroll:'+user_id,'activation:'+user_id);db.execute(delete(LoginSession).where(LoginSession.user_id==user_id));audit(db,u.id,'user.updated');return {'ok':True}
 
 @app.get('/api/audit')
 def history(u=Depends(current_user),page:int=Query(1,ge=1)):

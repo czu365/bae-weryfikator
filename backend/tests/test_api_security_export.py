@@ -55,9 +55,12 @@ def test_mfa_enrollment_login_csrf_and_replay(client,users):
     api.app.dependency_overrides.clear()
     body={'username':users[0].username,'password':'Synthetic-test-pass-123','code':''}
     assert client.post('/api/auth/login',json=body).status_code==403
+    assert client.post('/api/auth/enroll',json=body).status_code==403
+    body['activation_code']=security.issue_activation(users[0].id)
     r=client.post('/api/auth/enroll',json=body);assert r.status_code==200
     secret=r.json()['secret'];body['code']=pyotp.TOTP(secret).now()
     assert client.post('/api/auth/enroll',json=body).status_code==200
+    assert not security.activation_valid(users[0].id,body.pop('activation_code'))
     login=client.post('/api/auth/login',json=body);assert login.status_code==200,login.text
     csrf=login.json()['csrf'];assert 'HttpOnly' in login.headers['set-cookie']
     assert client.get('/api/auth/me').status_code==200

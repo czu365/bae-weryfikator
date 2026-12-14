@@ -1,6 +1,26 @@
-# BAE Weryfikator
+# BAE Weryfikator · 0.2.2 beta
+
+[Licencja AGPL-3.0-only](LICENSE) · [Historia zmian](CHANGELOG.md) · [Bezpieczeństwo](SECURITY.md)
 
 BAE Weryfikator to aplikacja webowa do pojedynczego i masowego sprawdzania adresów do e-Doręczeń (ADE) w Bazie Adresów Elektronicznych (BAE). Integracja korzysta z Search Engine API 4.0.5 i obsługuje środowiska INT oraz PROD.
+
+**Status:** publiczna beta do samodzielnego wdrożenia w LAN/VPN. Przed produkcyjnym użyciem sprawdź integrację na INT i procedury ochrony danych. Aplikacja nie jest oficjalną usługą Ministerstwa Cyfryzacji ani COI.
+
+## Szybki start
+
+```bash
+git clone https://github.com/czu365/bae-weryfikator.git
+cd bae-weryfikator
+python3 scripts/init_secrets.py
+# skonfiguruj APP_HOST oraz APP_ORIGIN w .env zgodnie z instrukcją
+docker compose config --quiet
+docker compose build api web
+docker compose up -d
+docker compose exec api python -m app.cli create-admin administrator
+```
+
+Pełna procedura TLS, aktywacji MFA i konfiguracji BAE: [instalacja](docs/INSTALACJA.md).
+Dla działającej wersji 0.2.1 obowiązuje osobna [aktualizacja](docs/AKTUALIZACJA.md).
 
 ## Weryfikacja adresatów
 
@@ -42,6 +62,9 @@ Do uruchomienia wymagane są Linux, Docker Engine z Compose v2 i Python 3. Zapyt
 
 Widok **Historia zadań → Sprawdzenia i eksporty** pozwala administratorowi odczytać login operatora, kryteria prób wyszukiwania i zawartość wygenerowanych plików. Raport CSV obejmuje wszystkie operacje w wybranym okresie i jest dostępny w tym samym widoku. Zakres danych i retencję opisuje [instrukcja audytu](docs/AUDYT.md). Procedura dla działającego wdrożenia znajduje się w [instrukcji aktualizacji](docs/AKTUALIZACJA.md).
 
-## Firewall/UTM ##
+## Firewall/UTM
 
-Na firewallu/UTM można zostawić tylko HTTPS resztę można zablokować
+- Wejście: TCP 443 z zaufanej sieci LAN/VPN; TCP 80 opcjonalnie do przekierowania na HTTPS.
+- Wyjście: HTTPS do autoryzowanych usług BAE, DNS i synchronizacja czasu hosta; LDAPS TCP 636 tylko gdy wykorzystywany.
+- PostgreSQL i Redis nie publikują portów hosta. Sprawdź rzeczywiste reguły zapory dla Dockera, a nie tylko UFW.
+- Kod projektu: AGPL-3.0-only; materiały zewnętrzne i kontrakt SE API podlegają odrębnym prawom wskazanym w [źródłach](contracts/SOURCES.md).

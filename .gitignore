@@ -31,3 +31,10 @@ frontend/dist/
 /upload/
 /exports/
 /backups/
+# Dodatkowe lokalne formaty backupów i importów
+*.sql
+*.tar
+*.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json

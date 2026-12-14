@@ -193,7 +193,11 @@ def cleanup():
     with session() as db:
         cfg=configuration(db);t=now()
         old=list(db.scalars(select(Job.id).where(Job.created<t-cfg['retention_days']*86400,Job.state.not_in(['running','queued']))))
-        for jid in old:
+        for jid in sorted(old):
+            job=db.scalar(select(Job).where(Job.id==jid).with_for_update().execution_options(populate_existing=True))
+            if not job or job.state in ['running','queued']:continue
+            # API and worker both lock Job first; never delete in-flight searches.
+            if db.scalar(select(Search.id).where(Search.job_id==jid,Search.state=='running',Search.lease_until>now()).limit(1)):continue
             db.execute(delete(Attempt).where(Attempt.job_id==jid));db.execute(delete(Row).where(Row.job_id==jid));db.execute(delete(Search).where(Search.job_id==jid));db.execute(delete(Job).where(Job.id==jid))
             audit(db,None,'retention.delete',jid)
         db.execute(delete(Audit).where(Audit.at<t-cfg['audit_days']*86400))

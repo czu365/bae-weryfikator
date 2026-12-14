@@ -189,6 +189,15 @@ def interpret(data,p):
         if p['pesel']:
             ids=[i['id'] for i in current[0].get('officialIds',[]) if i.get('referenceRegistry')=='pesel']
             if ids and p['pesel'] not in ids:reasons.append(('pesel_mismatch','PESEL zwrócony przez BAE jest sprzeczny z podanym w zapytaniu.'))
+        else:
+            # The response may contain historical addresses or omit sensitive fields.
+            # Only one complete current address matching every supplied criterion
+            # establishes consistency; never combine fields from different addresses.
+            fields=[('countryCode','kraj'),('city','miejscowosc'),('postalCode','kod_pocztowy'),('street','ulica'),('buildingNumber','nr_budynku'),('flatNumber','nr_lokalu')]
+            criteria={key:normalize(p[field]) for key,field in fields if p.get(field)}
+            addresses=current[0].get('address') or []
+            if not addresses or not any(all(normalize(a.get(key,''))==value for key,value in criteria.items()) for a in addresses):
+                reasons.append(('address_unconfirmed','Aktualny adres zwrócony przez BAE nie potwierdza wszystkich kryteriów adresowych. Wymagana ręczna ocena, także przy danych historycznych lub niepełnych.'))
     if e['edaStatus']!='ACTIVE':reasons.append(('ade_not_active','BAE nie oznaczyło adresu ADE jako ACTIVE (aktywnego).'))
     if e['assignmentDegree']!='3':reasons.append(('assignment_degree','BAE nie zwróciło wymaganego stopnia przypisania ADE: 3.'))
     if e.get('dateOfRemovalFromBAE'):reasons.append(('removal_date','BAE zwróciło datę usunięcia adresu z bazy.'))

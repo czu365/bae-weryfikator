@@ -10,7 +10,11 @@ os.environ['DATABASE_URL']=external or 'sqlite:///'+tempfile.mktemp(prefix='bae-
 os.environ['DATA_KEY']=Fernet.generate_key().decode();os.environ['INDEX_KEY']='testing-only-key-not-for-deployment-'*2
 os.environ.pop('DATA_KEY_FILE',None);os.environ.pop('INDEX_KEY_FILE',None)
 os.environ['APP_ORIGIN']='https://testserver'
-os.environ['SE_CONTRACT']=str(Path(__file__).resolve().parents[2]/'contracts/se-api_v.4.0.5.yaml')
+if not os.getenv('SE_CONTRACT'):
+    root=Path(__file__).resolve().parents[1]
+    contract_path=root/'contracts/se-api_v.4.0.5.yaml'
+    if not contract_path.is_file():contract_path=root.parent/'contracts/se-api_v.4.0.5.yaml'
+    os.environ['SE_CONTRACT']=str(contract_path)
 import pytest,fakeredis
 from app.db import Base,engine,session,User
 from app.security import seal,password_hash

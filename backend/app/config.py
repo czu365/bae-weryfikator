@@ -12,10 +12,10 @@ def secret(name: str, required=True) -> str:
 class Settings:
     def __init__(self):
         self.database = os.getenv('DATABASE_URL', 'postgresql+psycopg://bae@db/bae')
-        db_password = secret('DB_PASSWORD', False)
-        if db_password:
-            from sqlalchemy.engine import make_url
-            self.database = make_url(self.database).set(password=db_password)
+        from sqlalchemy.engine import make_url
+        if make_url(self.database).get_backend_name()!='sqlite':
+            db_password = secret('DB_PASSWORD', False)
+            if db_password:self.database = make_url(self.database).set(password=db_password)
         self.redis = os.getenv('REDIS_URL', 'redis://redis:6379/0')
         self.redis_password = secret('REDIS_PASSWORD', False) or None
         self.data_key = secret('DATA_KEY')
